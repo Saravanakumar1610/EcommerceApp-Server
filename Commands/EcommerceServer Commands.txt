@@ -1,0 +1,9 @@
+Ecommerce Server Backend Commands to Install
+
+
+npm init -y
+npm install express cors bcryptjs jsonwebtoken pg
+npm install --save-dev typescript@3.9 ts-node ts-node-dev @types/node @types/express @types/cors @types/bcryptjs @types/jsonwebtoken
+npx tsc --init
+npx ts-node src/index.ts
+npx ts-node-dev --respawn --transpile-only src/index.ts

@@ -1,0 +1,50 @@
+// {
+//   "compilerOptions": {
+//     "target": "es2017",
+//     "module": "commonjs",
+//     "strict": false,
+//     "esModuleInterop": true,
+//     "skipLibCheck": true
+//   },
+//   "include": ["src"]
+// }
+
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "strict": false,
+    "esModuleInterop": true
+  }
+}
+
+
+
+// {
+//   "compilerOptions": {
+//     "target": "es2017",
+//     "module": "commonjs",
+//     "esModuleInterop": true,
+//     "strict": false,
+//     "skipLibCheck": true,
+//     "typeRoots": [
+//       "./node_modules/@types",
+//       "./src/types"
+//     ]
+//   },
+//   "include": ["src"]
+// }
+
+  
+
+// {
+//   "compilerOptions": {
+//     "target": "es5",
+//     "module": "commonjs",
+//     "esModuleInterop": true,
+//     "outDir": "dist",
+//     "strict": false
+//   }
+// }
