@@ -7,65 +7,59 @@ const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
-const pg_1 = require("pg");
-const app = express_1.default();
-app.use(cors_1.default({
-    origin: "http://localhost:3000",
+const database_1 = __importDefault(require("./database"));
+const Product_1 = __importDefault(require("./models/Product"));
+const Users_1 = __importDefault(require("./models/Users"));
+const app = (0, express_1.default)();
+/* ------------------------------------------
+   MIDDLEWARE
+-------------------------------------------- */
+app.use((0, cors_1.default)({
+    origin: "http://localhost:5173",
     credentials: true
 }));
 app.use(express_1.default.json());
 /* ------------------------------------------
-   PostgreSQL Connection
+   JWT CONFIG
 -------------------------------------------- */
-const pool = new pg_1.Pool({
-    user: "postgres",
-    host: "localhost",
-    database: "postgres",
-    password: "postgres",
-    port: 5432
-});
-pool.query("SELECT NOW()", (err, result) => {
-    console.log(err || result);
-});
 const JWT_SECRET = "dev_secret_for_local";
 /* ------------------------------------------
-   Auth Middleware
+   AUTH MIDDLEWARE
 -------------------------------------------- */
 const authMiddleware = (req, res, next) => {
     const header = req.headers.authorization;
-    if (!header) {
+    if (!header)
         return res.status(401).json({ message: "No token" });
-    }
-    const token = header.split(" ")[1];
     try {
-        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
-        req.user = decoded; // <-- TypeScript now knows this exists
+        const token = header.split(" ")[1];
+        req.user = jsonwebtoken_1.default.verify(token, JWT_SECRET);
         next();
     }
-    catch (err) {
-        return res.status(401).json({ message: "Invalid token" });
+    catch {
+        res.status(401).json({ message: "Invalid token" });
     }
 };
 /* ------------------------------------------
    GET ALL PRODUCTS
 -------------------------------------------- */
-app.get("/api/products", async (req, res) => {
+app.get("/api/products", async (_req, res) => {
     try {
-        const result = await pool.query("SELECT * FROM products");
-        res.json(result.rows);
+        const products = await Product_1.default.findAll();
+        res.json(products);
     }
     catch (err) {
+        console.error(err);
         res.status(500).json({ message: "Failed to fetch products" });
     }
 });
 /* ------------------------------------------
-   ADD PRODUCT (Protected Route)
+   ADD PRODUCT (Protected)
 -------------------------------------------- */
 app.post("/api/products", authMiddleware, async (req, res) => {
     const { title, price } = req.body;
     try {
-        const result = await pool.query("INSERT INTO products (title, price) VALUES ($1, $2) RETURNING *", [title, price]);
-        res.json(result.rows[0]);
+        const product = await Product_1.default.create({ title, price });
+        res.json(product);
     }
     catch (err) {
         res.status(500).json({ message: "Insert failed" });
@@ -78,13 +72,11 @@ app.post("/api/auth/register", async (req, res) => {
     const { name, email, password } = req.body;
     try {
         const hashed = await bcryptjs_1.default.hash(password, 10);
-        const result = await pool.query("INSERT INTO users (name, email, password) VALUES ($1, $2, $3) RETURNING *", [name, email, hashed]);
-        res.json(result.rows[0]);
+        const user = await Users_1.default.create({ name, email, password: hashed });
+        res.json(user);
     }
     catch (err) {
-        res.status(400).json({
-            message: err.detail || "Email already exists"
-        });
+        res.status(400).json({ message: "Email already exists" });
     }
 });
 /* ------------------------------------------
@@ -92,27 +84,19 @@ app.post("/api/auth/register", async (req, res) => {
 -------------------------------------------- */
 app.post("/api/auth/login", async (req, res) => {
     const { email, password } = req.body;
-    try {
-        const user = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
-        if (user.rows.length === 0) {
-            return res.status(400).json({ message: "Invalid credentials" });
-        }
-        const valid = await bcryptjs_1.default.compare(password, user.rows[0].password);
-        if (!valid) {
-            return res.status(400).json({ message: "Invalid credentials" });
-        }
-        const token = jsonwebtoken_1.default.sign({ id: user.rows[0].id, email: user.rows[0].email }, JWT_SECRET, { expiresIn: "1h" });
-        res.json({
-            token,
-            user: user.rows[0]
-        });
+    const user = await Users_1.default.findOne({ where: { email } });
+    if (!user) {
+        return res.status(400).json({ message: "Invalid Username credentials/Register Failed" });
     }
-    catch (err) {
-        res.status(500).json({ message: "Login failed" });
+    const valid = await bcryptjs_1.default.compare(password, user.getDataValue("password"));
+    if (!valid) {
+        return res.status(400).json({ message: "Invalid Password credentials" });
     }
+    const token = jsonwebtoken_1.default.sign({ id: user.getDataValue("id"), email }, JWT_SECRET, { expiresIn: "1h" });
+    res.json({ token, user });
 });
 /* ------------------------------------------
-   CHECKOUT (Protected)
+   CHECKOUT
 -------------------------------------------- */
 app.post("/api/checkout", authMiddleware, (req, res) => {
     res.json({
@@ -121,8 +105,18 @@ app.post("/api/checkout", authMiddleware, (req, res) => {
     });
 });
 /* ------------------------------------------
-   Start Server
+   START SERVER
 -------------------------------------------- */
-app.listen(5000, () => {
-    console.log("Server running on http://localhost:5000");
-});
+(async () => {
+    try {
+        await database_1.default.authenticate();
+        await database_1.default.sync();
+        console.log("SQLite connected via Sequelize");
+        app.listen(5000, () => {
+            console.log("Server running on http://localhost:5000");
+        });
+    }
+    catch (err) {
+        console.error("DB connection failed", err);
+    }
+})();
